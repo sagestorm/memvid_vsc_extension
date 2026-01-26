@@ -293,6 +293,65 @@ export interface TimelineToolInput {
 }
 
 /**
+ * Relationship types for memory links
+ */
+export type MemoryRelationshipType = 
+  | 'supersedes' 
+  | 'contradicts' 
+  | 'elaborates' 
+  | 'supports' 
+  | 'answers' 
+  | 'asks';
+
+/**
+ * MCP Tool input schema for link operation
+ */
+export interface LinkToolInput {
+  sourceId: number;
+  targetId: number;
+  relationship: MemoryRelationshipType;
+  note?: string;
+}
+
+/**
+ * MCP Tool input schema for graph operation
+ */
+export interface GraphToolInput {
+  frameId?: number;
+  query?: string;
+  relationship?: string;
+  depth?: number;
+}
+
+/**
+ * MCP Tool input schema for traverse operation
+ */
+export interface TraverseToolInput {
+  startId: number;
+  relationship?: string;
+  direction?: 'forward' | 'backward' | 'both';
+  maxDepth?: number;
+}
+
+/**
+ * Represents a memory link (relationship between memories)
+ */
+export interface MemoryLink {
+  /** Unique frame ID of the link itself */
+  linkId: string;
+  /** Source memory frame ID */
+  sourceId: number;
+  /** Target memory frame ID */
+  targetId: number;
+  /** Type of relationship */
+  relationship: MemoryRelationshipType;
+  /** Optional note about the relationship */
+  note?: string;
+  /** When the link was created */
+  createdAt: string;
+}
+
+/**
  * MCP Tool response content
  */
 export interface McpToolResponse {

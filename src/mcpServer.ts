@@ -12,8 +12,13 @@ import type {
   SearchToolInput,
   AskToolInput,
   TimelineToolInput,
+  LinkToolInput,
+  GraphToolInput,
+  TraverseToolInput,
   McpToolResponse,
   EmbeddingConfig,
+  MemoryLink,
+  MemoryRelationshipType,
 } from './types/index.js';
 
 /**
@@ -315,6 +320,15 @@ export class MemvidMcpServer {
       case 'memvid_stats':
         return this.handleStats();
       
+      case 'memvid_link':
+        return this.handleLink(args as unknown as LinkToolInput);
+      
+      case 'memvid_graph':
+        return this.handleGraph(args as unknown as GraphToolInput);
+      
+      case 'memvid_traverse':
+        return this.handleTraverse(args as unknown as TraverseToolInput);
+      
       default:
         return {
           content: [{
@@ -603,6 +617,235 @@ export class MemvidMcpServer {
         content: [{
           type: 'text',
           text: `Stats failed: ${(error as Error).message}`,
+        }],
+        isError: true,
+      };
+    }
+  }
+
+  /**
+   * Handle memvid_link tool call
+   * Creates an explicit relationship between two memories
+   */
+  private async handleLink(args: LinkToolInput): Promise<McpToolResponse> {
+    try {
+      // Validate that both memories exist
+      const sourceExists = await this.memoryManager.search(`frameId:${args.sourceId}`, { limit: 1 });
+      const targetExists = await this.memoryManager.search(`frameId:${args.targetId}`, { limit: 1 });
+      
+      if (sourceExists.hits.length === 0) {
+        return {
+          content: [{
+            type: 'text',
+            text: `Error: Source memory with ID ${args.sourceId} not found.`,
+          }],
+          isError: true,
+        };
+      }
+      
+      if (targetExists.hits.length === 0) {
+        return {
+          content: [{
+            type: 'text',
+            text: `Error: Target memory with ID ${args.targetId} not found.`,
+          }],
+          isError: true,
+        };
+      }
+
+      // Create link as special memory entry
+      const linkTitle = `Link: ${sourceExists.hits[0].title} ${args.relationship} ${targetExists.hits[0].title}`;
+      const linkContent = args.note || `${args.relationship} relationship`;
+      
+      const stored = await this.memoryManager.store({
+        title: linkTitle,
+        content: linkContent,
+        label: 'memory-link',
+        tags: [args.relationship, 'link'],
+        metadata: {
+          sourceId: args.sourceId,
+          targetId: args.targetId,
+          relationship: args.relationship,
+          linkType: 'explicit',
+        },
+      });
+
+      return {
+        content: [{
+          type: 'text',
+          text: `✓ Created link: Memory ${args.sourceId} ${args.relationship} Memory ${args.targetId}\nLink ID: ${stored.frameId}`,
+        }],
+      };
+    } catch (error) {
+      return {
+        content: [{
+          type: 'text',
+          text: `Failed to create link: ${(error as Error).message}`,
+        }],
+        isError: true,
+      };
+    }
+  }
+
+  /**
+   * Handle memvid_graph tool call
+   * Query knowledge graph structure
+   */
+  private async handleGraph(args: GraphToolInput): Promise<McpToolResponse> {
+    try {
+      const depth = args.depth || 1;
+      
+      // Find links
+      let query = 'label:memory-link';
+      if (args.relationship) {
+        query += ` relationship:${args.relationship}`;
+      }
+      
+      const links = await this.memoryManager.search(query, { limit: 100 });
+      
+      if (links.hits.length === 0) {
+        return {
+          content: [{
+            type: 'text',
+            text: 'No memory links found. Use `memvid_link` to create relationships between memories.',
+          }],
+        };
+      }
+
+      // If frameId provided, filter to connections for that memory
+      let relevantLinks = links.hits;
+      if (args.frameId) {
+        relevantLinks = links.hits.filter(hit => {
+          const metadata = hit.metadata || {};
+          return metadata.sourceId === args.frameId || metadata.targetId === args.frameId;
+        });
+        
+        if (relevantLinks.length === 0) {
+          return {
+            content: [{
+              type: 'text',
+              text: `Memory ${args.frameId} has no connections in the knowledge graph.`,
+            }],
+          };
+        }
+      }
+
+      // Format graph structure
+      const graphLines = relevantLinks.map(link => {
+        const metadata = link.metadata || {};
+        const rel = metadata.relationship || 'unknown';
+        return `${metadata.sourceId} --[${rel}]--> ${metadata.targetId}: ${link.snippet}`;
+      });
+
+      return {
+        content: [{
+          type: 'text',
+          text: `Knowledge Graph (${relevantLinks.length} connections):\n\n${graphLines.join('\n')}`,
+        }],
+      };
+    } catch (error) {
+      return {
+        content: [{
+          type: 'text',
+          text: `Graph query failed: ${(error as Error).message}`,
+        }],
+        isError: true,
+      };
+    }
+  }
+
+  /**
+   * Handle memvid_traverse tool call
+   * Navigate relationship chains through the graph
+   */
+  private async handleTraverse(args: TraverseToolInput): Promise<McpToolResponse> {
+    try {
+      const maxDepth = args.maxDepth || 3;
+      const direction = args.direction || 'forward';
+      
+      // Get all links
+      let query = 'label:memory-link';
+      if (args.relationship) {
+        query += ` relationship:${args.relationship}`;
+      }
+      
+      const links = await this.memoryManager.search(query, { limit: 100 });
+      
+      if (links.hits.length === 0) {
+        return {
+          content: [{
+            type: 'text',
+            text: 'No memory links found to traverse.',
+          }],
+        };
+      }
+
+      // Build adjacency structure
+      const graph: {[key: number]: Array<{target: number, relationship: string, note: string}>} = {};
+      const reverseGraph: {[key: number]: Array<{source: number, relationship: string, note: string}>} = {};
+      
+      links.hits.forEach(link => {
+        const metadata = link.metadata || {};
+        const sourceId = metadata.sourceId as number;
+        const targetId = metadata.targetId as number;
+        const rel = metadata.relationship as string || 'unknown';
+        
+        if (!graph[sourceId]) graph[sourceId] = [];
+        graph[sourceId].push({ target: targetId, relationship: rel, note: link.snippet });
+        
+        if (!reverseGraph[targetId]) reverseGraph[targetId] = [];
+        reverseGraph[targetId].push({ source: sourceId, relationship: rel, note: link.snippet });
+      });
+
+      // Traverse from start node
+      const visited = new Set<number>();
+      const paths: string[] = [];
+      
+      const traverse = (nodeId: number, depth: number, path: string) => {
+        if (depth > maxDepth || visited.has(nodeId)) return;
+        visited.add(nodeId);
+        
+        if (depth > 0) {
+          paths.push(path);
+        }
+        
+        // Forward traversal
+        if ((direction === 'forward' || direction === 'both') && graph[nodeId]) {
+          graph[nodeId].forEach(edge => {
+            traverse(edge.target, depth + 1, `${path} --[${edge.relationship}]--> ${edge.target}`);
+          });
+        }
+        
+        // Backward traversal
+        if ((direction === 'backward' || direction === 'both') && reverseGraph[nodeId]) {
+          reverseGraph[nodeId].forEach(edge => {
+            traverse(edge.source, depth + 1, `${path} <--[${edge.relationship}]-- ${edge.source}`);
+          });
+        }
+      };
+      
+      traverse(args.startId, 0, `${args.startId}`);
+
+      if (paths.length === 0) {
+        return {
+          content: [{
+            type: 'text',
+            text: `No paths found from memory ${args.startId} (depth: ${maxDepth}, direction: ${direction})`,
+          }],
+        };
+      }
+
+      return {
+        content: [{
+          type: 'text',
+          text: `Paths from Memory ${args.startId} (${paths.length} paths found):\n\n${paths.slice(0, 20).join('\n')}\n${paths.length > 20 ? `\n... and ${paths.length - 20} more paths` : ''}`,
+        }],
+      };
+    } catch (error) {
+      return {
+        content: [{
+          type: 'text',
+          text: `Traversal failed: ${(error as Error).message}`,
         }],
         isError: true,
       };

@@ -114,6 +114,98 @@ export const statsToolSchema = {
 };
 
 /**
+ * Schema for the memvid_link tool
+ */
+export const linkToolSchema = {
+  name: 'memvid_link',
+  description: 'Create an explicit relationship between two memories. Use this to build knowledge graphs showing how memories connect - what supersedes what, what contradicts what, what elaborates on what.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      sourceId: {
+        type: 'number',
+        description: 'Frame ID of the source memory (the memory making the connection)',
+      },
+      targetId: {
+        type: 'number',
+        description: 'Frame ID of the target memory (the memory being connected to)',
+      },
+      relationship: {
+        type: 'string',
+        enum: ['supersedes', 'contradicts', 'elaborates', 'supports', 'answers', 'asks'],
+        description: 'Type of relationship: supersedes (replaces), contradicts (conflicts with), elaborates (expands on), supports (agrees with), answers (responds to question), asks (poses question about)',
+      },
+      note: {
+        type: 'string',
+        description: 'Optional explanation of why this relationship exists',
+      },
+    },
+    required: ['sourceId', 'targetId', 'relationship'],
+  },
+};
+
+/**
+ * Schema for the memvid_graph tool
+ */
+export const graphToolSchema = {
+  name: 'memvid_graph',
+  description: 'Query the knowledge graph structure of memories. Find what memories connect to a specific memory, or search for memories and show their connections.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      frameId: {
+        type: 'number',
+        description: 'Optional: specific memory to show connections for',
+      },
+      query: {
+        type: 'string',
+        description: 'Optional: search for memories matching this query and show their connections',
+      },
+      relationship: {
+        type: 'string',
+        description: 'Optional: filter to specific relationship type (supersedes, contradicts, etc.)',
+      },
+      depth: {
+        type: 'number',
+        description: 'How many relationship hops to traverse (default: 1)',
+      },
+    },
+    required: [],
+  },
+};
+
+/**
+ * Schema for the memvid_traverse tool
+ */ 
+export const traverseToolSchema = {
+  name: 'memvid_traverse',
+  description: 'Navigate relationship chains through the knowledge graph. Follow connections from a starting memory to see chains of related insights.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      startId: {
+        type: 'number',
+        description: 'Frame ID of the memory to start traversal from',
+      },
+      relationship: {
+        type: 'string',
+        description: 'Optional: follow only this type of relationship',
+      },
+      direction: {
+        type: 'string',
+        enum: ['forward', 'backward', 'both'],
+        description: 'Direction to traverse: forward (this memory links to...), backward (what links to this memory), both (all connections)',
+      },
+      maxDepth: {
+        type: 'number',  
+        description: 'Maximum number of hops to traverse (default: 3)',
+      },
+    },
+    required: ['startId'],
+  },
+};
+
+/**
  * All available tool schemas
  */
 export const allToolSchemas = [
@@ -122,6 +214,9 @@ export const allToolSchemas = [
   askToolSchema,
   timelineToolSchema,
   statsToolSchema,
+  linkToolSchema,
+  graphToolSchema,
+  traverseToolSchema,
 ];
 
 /** Tool schema type */
