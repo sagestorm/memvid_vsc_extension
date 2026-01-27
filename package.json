@@ -1,13 +1,13 @@
 {
-  "name": "memvid-agent-memory",
-  "displayName": "Memvid Agent Memory",
-  "description": "Provides persistent AI Agent Memory using Memvid for GitHub Copilot agents. Automatically registers MCP tools for storing, searching, and retrieving agent memory.",
-  "version": "0.1.9",
-  "publisher": "RickyKleinhempel",
+  "name": "memvid-agent-memory-enhanced",
+  "displayName": "Memvid Agent Memory Enhanced",
+  "description": "Enhanced Memvid with relational memory operations, knowledge graphs, and advanced memory management for GitHub Copilot agents.",
+  "version": "0.2.0",
+  "publisher": "Whoru",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/RickyKleinhempel/memvid_vsc_extension"
+    "url": "https://github.com/Whoru/memvid_vsc_extension"
   },
   "engines": {
     "vscode": "^1.102.0"
@@ -34,8 +34,8 @@
   "contributes": {
     "mcpServerDefinitionProviders": [
       {
-        "id": "memvid-agent-memory.mcp-server",
-        "label": "Memvid Agent Memory"
+        "id": "memvid-agent-memory-enhanced.mcp-server",
+        "label": "Memvid Agent Memory Enhanced"
       }
     ],
     "configuration": [
@@ -315,27 +315,27 @@
     "commands": [
       {
         "command": "memvidAgentMemory.initialize",
-        "title": "Memvid: Initialize Memory"
+        "title": "Memvid Enhanced: Initialize Memory"
       },
       {
         "command": "memvidAgentMemory.openMemory",
-        "title": "Memvid: Open Agent Memory File"
+        "title": "Memvid Enhanced: Open Agent Memory File"
       },
       {
         "command": "memvidAgentMemory.clearMemory",
-        "title": "Memvid: Clear Agent Memory"
+        "title": "Memvid Enhanced: Clear Agent Memory"
       },
       {
         "command": "memvidAgentMemory.showStats",
-        "title": "Memvid: Show Memory Statistics"
+        "title": "Memvid Enhanced: Show Memory Statistics"
       },
       {
         "command": "memvidAgentMemory.refreshMcp",
-        "title": "Memvid: Refresh MCP Server"
+        "title": "Memvid Enhanced: Refresh MCP Server"
       },
       {
         "command": "memvidAgentMemory.selectCopilotModel",
-        "title": "Memvid: Select Copilot Model"
+        "title": "Memvid Enhanced: Select Copilot Model"
       }
     ]
   },
