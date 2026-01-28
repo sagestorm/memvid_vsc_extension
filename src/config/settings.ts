@@ -19,7 +19,7 @@ import type {
 } from '../types/index.js';
 
 /** Configuration section name */
-const CONFIG_SECTION = 'memvidAgentMemory';
+const CONFIG_SECTION = 'memvidEnhancedDev';
 
 /**
  * Get the full extension configuration

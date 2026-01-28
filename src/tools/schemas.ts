@@ -206,6 +206,382 @@ export const traverseToolSchema = {
 };
 
 /**
+ * Schema for the memvid_compare tool
+ */
+export const compareToolSchema = {
+  name: 'memvid_compare',
+  description: 'Compare two memories side-by-side to identify similarities, differences, and relationships. Useful for understanding how knowledge has evolved or detecting contradictions.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      firstId: {
+        type: 'number',
+        description: 'Frame ID of the first memory to compare',
+      },
+      secondId: {
+        type: 'number',
+        description: 'Frame ID of the second memory to compare',
+      },
+      aspects: {
+        type: 'array',
+        items: { type: 'string' },
+        description: 'Optional: specific aspects to compare (e.g., ["approach", "outcome", "context"])',
+      },
+    },
+    required: ['firstId', 'secondId'],
+  },
+};
+
+/**
+ * Schema for the memvid_similar tool
+ */
+export const similarToolSchema = {
+  name: 'memvid_similar',
+  description: 'Find memories similar to a given one. Useful for discovering related knowledge, detecting duplicates, or finding patterns across memories.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      frameId: {
+        type: 'number',
+        description: 'Frame ID of the memory to find similar entries for',
+      },
+      limit: {
+        type: 'number',
+        description: 'Maximum number of similar memories to return (default: 5)',
+      },
+      threshold: {
+        type: 'number',
+        description: 'Minimum similarity score (0-1) to include results (default: 0.3)',
+      },
+    },
+    required: ['frameId'],
+  },
+};
+
+/**
+ * Schema for the memvid_update tool
+ */
+export const updateToolSchema = {
+  name: 'memvid_update',
+  description: 'Create an updated version of a memory entry. Preserves append-only architecture by storing update as new entry with "supersedes" link to original. Use when knowledge evolves or errors need correction.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      frameId: {
+        type: 'number',
+        description: 'Frame ID of the memory to update',
+      },
+      title: {
+        type: 'string',
+        description: 'Optional: new title (if omitted, keeps original)',
+      },
+      content: {
+        type: 'string',
+        description: 'Optional: new content (if omitted, keeps original)',
+      },
+      tags: {
+        type: 'array',
+        items: { type: 'string' },
+        description: 'Optional: new tags (if omitted, keeps original)',
+      },
+      note: {
+        type: 'string',
+        description: 'Required: explanation of what changed and why',
+      },
+      supersede: {
+        type: 'boolean',
+        description: 'If true, creates "supersedes" link marking original as outdated (default: true)',
+      },
+    },
+    required: ['frameId', 'note'],
+  },
+};
+
+/**
+ * Schema for the memvid_validate tool
+ */
+export const validateToolSchema = {
+  name: 'memvid_validate',
+  description: 'Check if memories are still current by validating against new information. Detects if stored knowledge is outdated or conflicts with new context.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      frameId: {
+        type: 'number',
+        description: 'Optional: specific memory to validate',
+      },
+      topic: {
+        type: 'string',
+        description: 'Optional: validate all memories on a specific topic',
+      },
+      againstContext: {
+        type: 'string',
+        description: 'New information to validate against',
+      },
+    },
+    required: ['againstContext'],
+  },
+};
+
+/**
+ * Schema for the memvid_diff tool
+ */
+export const diffToolSchema = {
+  name: 'memvid_diff',
+  description: 'Show how understanding of a topic has evolved over time. Traces changes in knowledge across memory timeline.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      topic: {
+        type: 'string',
+        description: 'The concept or topic to trace evolution for',
+      },
+      fromDate: {
+        type: 'string',
+        description: 'Optional: ISO date to start from',
+      },
+      toDate: {
+        type: 'string',
+        description: 'Optional: ISO date to end at',
+      },
+    },
+    required: ['topic'],
+  },
+};
+
+/**
+ * Schema for the memvid_synthesize tool
+ */
+export const synthesizeToolSchema = {
+  name: 'memvid_synthesize',
+  description: 'Generate new insights by combining multiple memories. Uses LLM to synthesize understanding across different contexts.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      topics: {
+        type: 'array',
+        items: { type: 'string' },
+        description: 'Concepts to synthesize',
+      },
+      question: {
+        type: 'string',
+        description: 'Optional: specific synthesis goal or question',
+      },
+      includeFrameIds: {
+        type: 'array',
+        items: { type: 'number' },
+        description: 'Optional: specific memories to include',
+      },
+    },
+    required: ['topics'],
+  },
+};
+
+/**
+ * Schema for the memvid_patterns tool
+ */
+export const patternsToolSchema = {
+  name: 'memvid_patterns',
+  description: 'Surface emergent patterns across memory corpus. Find recurring themes, relationships, or knowledge gaps.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      scope: {
+        type: 'string',
+        description: 'Optional: limit to specific topic or label',
+      },
+      patternType: {
+        type: 'string',
+        enum: ['frequency', 'relationships', 'evolution', 'gaps'],
+        description: 'Type of pattern to detect',
+      },
+      minOccurrences: {
+        type: 'number',
+        description: 'Minimum occurrences to consider a pattern (default: 2)',
+      },
+    },
+    required: [],
+  },
+};
+
+/**
+ * Schema for the memvid_meta_analyze tool
+ */
+export const metaAnalyzeToolSchema = {
+  name: 'memvid_meta_analyze',
+  description: 'Analyze how learning itself happens. Provides meta-insights about the learning process, knowledge velocity, and quality.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      timeframe: {
+        type: 'string',
+        enum: ['session', 'week', 'all'],
+        description: 'Time period to analyze',
+      },
+      aspect: {
+        type: 'string',
+        enum: ['velocity', 'domains', 'methods', 'quality'],
+        description: 'Aspect of learning to analyze',
+      },
+    },
+    required: [],
+  },
+};
+
+/**
+ * Schema for the memvid_deprecate tool
+ */
+export const deprecateToolSchema = {
+  name: 'memvid_deprecate',
+  description: 'Mark a memory as outdated (soft delete). Creates deprecation link while preserving original entry. Deprecated memories are flagged in search results.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      frameId: {
+        type: 'number',
+        description: 'Frame ID of memory to deprecate',
+      },
+      reason: {
+        type: 'string',
+        description: 'Why this memory is being deprecated',
+      },
+      supersededBy: {
+        type: 'number',
+        description: 'Optional: Frame ID of replacement memory',
+      },
+    },
+    required: ['frameId', 'reason'],
+  },
+};
+
+/**
+ * Schema for the memvid_supersede tool
+ */
+export const supersedeToolSchema = {
+  name: 'memvid_supersede',
+  description: 'Replace understanding with evolved version. Stores new memory and automatically creates supersedes link to original, deprecating the old version.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      originalId: {
+        type: 'number',
+        description: 'Frame ID of memory being superseded',
+      },
+      newMemory: {
+        type: 'object',
+        properties: {
+          title: { type: 'string' },
+          content: { type: 'string' },
+          label: { type: 'string' },
+          tags: { type: 'array', items: { type: 'string' } },
+        },
+        required: ['title', 'content'],
+        description: 'The replacement memory',
+      },
+      evolutionNote: {
+        type: 'string',
+        description: 'What changed and why',
+      },
+    },
+    required: ['originalId', 'newMemory', 'evolutionNote'],
+  },
+};
+
+/**
+ * Schema for the memvid_annotate tool
+ */
+export const annotateToolSchema = {
+  name: 'memvid_annotate',
+  description: 'Add meta-commentary to existing memory. Creates annotation entry linked to original, displayed when original is retrieved.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      frameId: {
+        type: 'number',
+        description: 'Frame ID of memory to annotate',
+      },
+      annotation: {
+        type: 'string',
+        description: 'The commentary to add',
+      },
+      annotationType: {
+        type: 'string',
+        enum: ['clarification', 'correction', 'context', 'question'],
+        description: 'Type of annotation',
+      },
+    },
+    required: ['frameId', 'annotation', 'annotationType'],
+  },
+};
+
+/**
+ * Schema for the memvid_introspect tool
+ */
+export const introspectToolSchema = {
+  name: 'memvid_introspect',
+  description: 'Find contradictions, inconsistencies, or knowledge gaps in memory. Analyzes corpus for issues that need attention.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      scope: {
+        type: 'string',
+        description: 'Optional: limit analysis to specific topic',
+      },
+      checkType: {
+        type: 'string',
+        enum: ['contradictions', 'gaps', 'stale', 'all'],
+        description: 'Type of issues to check for',
+      },
+    },
+    required: [],
+  },
+};
+
+/**
+ * Schema for the memvid_curiosity tool
+ */
+export const curiosityToolSchema = {
+  name: 'memvid_curiosity',
+  description: 'Surface questions generated by knowledge gaps. Analyzes memory to identify what should be explored next.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      topic: {
+        type: 'string',
+        description: 'Optional: focus area for questions',
+      },
+      limit: {
+        type: 'number',
+        description: 'Maximum number of questions to generate (default: 10)',
+      },
+    },
+    required: [],
+  },
+};
+
+/**
+ * Schema for the memvid_digest tool
+ */
+export const digestToolSchema = {
+  name: 'memvid_digest',
+  description: 'Consolidate related memories into synthesis. Optionally stores consolidated understanding as new memory with source links.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      topic: {
+        type: 'string',
+        description: 'Topic to consolidate',
+      },
+      createSynthesis: {
+        type: 'boolean',
+        description: 'If true, stores result as new memory (default: false)',
+      },
+    },
+    required: ['topic'],
+  },
+};
+
+/**
  * All available tool schemas
  */
 export const allToolSchemas = [
@@ -217,6 +593,20 @@ export const allToolSchemas = [
   linkToolSchema,
   graphToolSchema,
   traverseToolSchema,
+  compareToolSchema,
+  similarToolSchema,
+  updateToolSchema,
+  validateToolSchema,
+  diffToolSchema,
+  synthesizeToolSchema,
+  patternsToolSchema,
+  metaAnalyzeToolSchema,
+  deprecateToolSchema,
+  supersedeToolSchema,
+  annotateToolSchema,
+  introspectToolSchema,
+  curiosityToolSchema,
+  digestToolSchema,
 ];
 
 /** Tool schema type */

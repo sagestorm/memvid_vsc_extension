@@ -334,6 +334,131 @@ export interface TraverseToolInput {
 }
 
 /**
+ * MCP Tool input schema for compare operation
+ */
+export interface CompareToolInput {
+  firstId: number;
+  secondId: number;
+  aspects?: string[];
+}
+
+/**
+ * MCP Tool input schema for validate operation
+ */
+export interface ValidateToolInput {
+  frameId?: number;
+  topic?: string;
+  againstContext: string;
+}
+
+/**
+ * MCP Tool input schema for diff operation
+ */
+export interface DiffToolInput {
+  topic: string;
+  fromDate?: string;
+  toDate?: string;
+}
+
+/**
+ * MCP Tool input schema for synthesize operation
+ */
+export interface SynthesizeToolInput {
+  topics: string[];
+  question?: string;
+  includeFrameIds?: number[];
+}
+
+/**
+ * MCP Tool input schema for patterns operation
+ */
+export interface PatternsToolInput {
+  scope?: string;
+  patternType?: 'frequency' | 'relationships' | 'evolution' | 'gaps';
+  minOccurrences?: number;
+}
+
+/**
+ * MCP Tool input schema for meta_analyze operation
+ */
+export interface MetaAnalyzeToolInput {
+  timeframe?: 'session' | 'week' | 'all';
+  aspect?: 'velocity' | 'domains' | 'methods' | 'quality';
+}
+
+/**
+ * MCP Tool input schema for deprecate operation
+ */
+export interface DeprecateToolInput {
+  frameId: number;
+  reason: string;
+  supersededBy?: number;
+}
+
+/**
+ * MCP Tool input schema for supersede operation
+ */
+export interface SupersedeToolInput {
+  originalId: number;
+  newMemory: StoreToolInput;
+  evolutionNote: string;
+}
+
+/**
+ * MCP Tool input schema for annotate operation
+ */
+export interface AnnotateToolInput {
+  frameId: number;
+  annotation: string;
+  annotationType: 'clarification' | 'correction' | 'context' | 'question';
+}
+
+/**
+ * MCP Tool input schema for introspect operation
+ */
+export interface IntrospectToolInput {
+  scope?: string;
+  checkType?: 'contradictions' | 'gaps' | 'stale' | 'all';
+}
+
+/**
+ * MCP Tool input schema for curiosity operation
+ */
+export interface CuriosityToolInput {
+  topic?: string;
+  limit?: number;
+}
+
+/**
+ * MCP Tool input schema for digest operation
+ */
+export interface DigestToolInput {
+  topic: string;
+  createSynthesis?: boolean;
+}
+
+/**
+ * MCP Tool input schema for similar operation
+ */
+export interface SimilarToolInput {
+  frameId: number;
+  limit?: number;
+  threshold?: number;
+}
+
+/**
+ * MCP Tool input schema for update operation
+ */
+export interface UpdateToolInput {
+  frameId: number;
+  title?: string;
+  content?: string;
+  tags?: string[];
+  note: string;
+  supersede?: boolean;
+}
+
+/**
  * Represents a memory link (relationship between memories)
  */
 export interface MemoryLink {

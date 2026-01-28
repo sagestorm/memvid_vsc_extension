@@ -380,20 +380,34 @@ export class MemoryManager {
         snippetChars: options.snippetChars || 240,
       };
 
-      // Try original query first
-      let result = await mv.find(query, searchOptions);
-      console.log(`[MemoryManager] Search "${query.substring(0, 50)}..." returned ${result.hits?.length || 0} results`);
+      // Try original query first (wrap in try-catch for lexical index errors)
+      let result: {
+        hits?: Array<Record<string, unknown>>;
+      } = { hits: [] };
+      
+      try {
+        result = await mv.find(query, searchOptions);
+        console.log(`[MemoryManager] Search "${query.substring(0, 50)}..." returned ${result.hits?.length || 0} results`);
+      } catch (initialError) {
+        console.log(`[MemoryManager] Initial search failed (${(initialError as Error).message}), trying fallback strategies`);
+        result = { hits: [] };
+      }
 
-      // If no results, try with extracted keywords (OR query)
+      // If no results, try with extracted keywords (fallback strategies)
       if (!result.hits || result.hits.length === 0) {
         const keywords = this.extractKeywords(query);
         console.log(`[MemoryManager] Fallback: extracted keywords: ${keywords.join(', ')}`);
         
         if (keywords.length > 0) {
-          // Try OR query with keywords
-          const orQuery = keywords.join(' OR ');
-          result = await mv.find(orQuery, searchOptions);
-          console.log(`[MemoryManager] OR query "${orQuery}" returned ${result.hits?.length || 0} results`);
+          // Try OR query with keywords (requires lexical indexing)
+          try {
+            const orQuery = keywords.join(' OR ');
+            result = await mv.find(orQuery, searchOptions);
+            console.log(`[MemoryManager] OR query "${orQuery}" returned ${result.hits?.length || 0} results`);
+          } catch (orError) {
+            // Lexical index not enabled - fall back to individual keyword search
+            console.log(`[MemoryManager] OR query failed (lexical index disabled), trying individual keywords`);
+          }
           
           // If still no results, try each keyword individually
           if (!result.hits || result.hits.length === 0) {
@@ -408,19 +422,29 @@ export class MemoryManager {
         }
       }
 
-      const hits: SearchHit[] = (result.hits || []).map(hit => ({
-        frameId: hit.frameId || '',
-        title: hit.title || '',
-        score: hit.score || 0,
-        snippet: hit.snippet || '',
-        label: hit.label,
-        metadata: hit.metadata,
+      const hits: SearchHit[] = (result.hits || []).map((hit: Record<string, unknown>) => ({
+        frameId: String(hit.frame_id || hit.frameId || hit.id || ''),
+        title: String(hit.title || ''),
+        score: Number(hit.score) || 0,
+        snippet: String(hit.snippet || ''),
+        label: ((hit.labels as string[]) || [])[0], // SDK returns labels as array
+        metadata: hit.metadata as Record<string, unknown> | undefined,
       }));
+
+      // Deduplicate by frameId (SDK sometimes returns duplicates)
+      const seenIds = new Set<string>();
+      const uniqueHits = hits.filter(hit => {
+        if (seenIds.has(hit.frameId)) {
+          return false;
+        }
+        seenIds.add(hit.frameId);
+        return true;
+      });
 
       // Filter by label if specified
       const filteredHits = options.label 
-        ? hits.filter(hit => hit.label === options.label)
-        : hits;
+        ? uniqueHits.filter(hit => hit.label === options.label)
+        : uniqueHits;
 
       const searchTimeMs = Date.now() - startTime;
       console.log(`[MemoryManager] Final search returned ${filteredHits.length} results in ${searchTimeMs}ms`);
@@ -481,134 +505,281 @@ export class MemoryManager {
     }
   }
 
+  /**   * Get a memory entry by its frameId
+   * 
+   * @param frameId - The frameId to look up
+   * @returns The memory entry if found, null otherwise
+   */
+  /**   * Get a memory entry by its frameId
+   * 
+   * @param frameId - The frameId to look up
+   * @returns The memory entry if found, null otherwise
+   */
   /**
-   * Get recent entries in reverse chronological order (newest first)
+   * Get a memory entry by its frameId using the SDK's native getFrameInfo method
+   * 
+   * @param frameId - The frameId to look up
+   * @returns The memory entry if found, null otherwise
+   */
+  public async getById(frameId: number | string): Promise<SearchHit | null> {
+    this.ensureInitialized();
+
+    try {
+      const numericId = typeof frameId === 'string' ? parseInt(frameId, 10) : frameId;
+      
+      if (isNaN(numericId)) {
+        console.warn(`[MemoryManager] getById: Invalid frame ID "${frameId}"`);
+        return null;
+      }
+
+      const mv = this.memory as {
+        getFrameInfo?: (frameId: number) => Promise<Record<string, unknown>>;
+        view?: (frameId: number) => Promise<string>;
+      };
+
+      // Use SDK's native getFrameInfo method if available
+      if (typeof mv.getFrameInfo === 'function') {
+        try {
+          const frameInfo = await mv.getFrameInfo(numericId);
+          
+          // Get full content using view() if available
+          let snippet = '';
+          if (typeof mv.view === 'function') {
+            try {
+              const fullText = await mv.view(numericId);
+              snippet = fullText.substring(0, 200);
+            } catch (viewError) {
+              console.warn(`[MemoryManager] view(${numericId}) failed:`, viewError);
+            }
+          }
+          
+          return {
+            frameId: String(frameInfo.id || numericId),
+            title: String(frameInfo.title || 'Memory Entry'),
+            score: 0,
+            snippet,
+            label: String((frameInfo.labels as string[])?.[0] || 'general'),
+            metadata: (frameInfo.metadata as Record<string, unknown>) || {},
+          };
+        } catch (infoError) {
+          console.warn(`[MemoryManager] getFrameInfo(${numericId}) failed:`, infoError);
+          return null;
+        }
+      }
+
+      // Fallback: Search in recent timeline if getFrameInfo not available
+      console.log(`[MemoryManager] getFrameInfo not available, using timeline fallback`);
+      const timeline = await this.getTimeline(1000);
+      const entry = timeline.find(e => String(e.frameId) === String(numericId));
+      
+      if (entry) {
+        return {
+          frameId: entry.frameId,
+          title: entry.title,
+          score: 0,
+          snippet: entry.preview,
+          label: entry.label || 'general',
+          metadata: {},
+        };
+      }
+
+      console.warn(`[MemoryManager] getById(${frameId}): Not found`);
+      return null;
+    } catch (error) {
+      console.warn(`[MemoryManager] getById failed: ${(error as Error).message}`);
+      return null;
+    }
+  }
+
+  /**
+   * Get full text content of a frame by ID
+   * 
+   * @param frameId - The frame ID to retrieve
+   * @returns Full text content of the frame
+   */
+  public async view(frameId: number | string): Promise<string | null> {
+    this.ensureInitialized();
+
+    try {
+      const numericId = typeof frameId === 'string' ? parseInt(frameId, 10) : frameId;
+      
+      if (isNaN(numericId)) {
+        console.warn(`[MemoryManager] view: Invalid frame ID "${frameId}"`);
+        return null;
+      }
+
+      const mv = this.memory as {
+        view?: (frameId: number) => Promise<string>;
+      };
+
+      if (typeof mv.view === 'function') {
+        return await mv.view(numericId);
+      }
+
+      console.warn(`[MemoryManager] view method not available in SDK`);
+      return null;
+    } catch (error) {
+      console.warn(`[MemoryManager] view failed: ${(error as Error).message}`);
+      return null;
+    }
+  }
+
+  /**
+   * Get frame metadata by ID
+   * 
+   * @param frameId - The frame ID to retrieve metadata for
+   * @returns Frame metadata
+   */
+  public async getFrameInfo(frameId: number | string): Promise<Record<string, unknown> | null> {
+    this.ensureInitialized();
+
+    try {
+      const numericId = typeof frameId === 'string' ? parseInt(frameId, 10) : frameId;
+      
+      if (isNaN(numericId)) {
+        console.warn(`[MemoryManager] getFrameInfo: Invalid frame ID "${frameId}"`);
+        return null;
+      }
+
+      const mv = this.memory as {
+        getFrameInfo?: (frameId: number) => Promise<Record<string, unknown>>;
+      };
+
+      if (typeof mv.getFrameInfo === 'function') {
+        return await mv.getFrameInfo(numericId);
+      }
+
+      console.warn(`[MemoryManager] getFrameInfo method not available in SDK`);
+      return null;
+    } catch (error) {
+      console.warn(`[MemoryManager] getFrameInfo failed: ${(error as Error).message}`);
+      return null;
+    }
+  }
+
+  /**   * Get recent entries in reverse chronological order (newest first)
    * 
    * @param limit - Maximum number of entries to return
    * @returns Array of timeline entries (newest first)
+   */
+  /**
+   * Get timeline of recent memory entries
+   * 
+   * ⚠️ SDK LIMITATION DOCUMENTATION (@memvid/sdk 2.0.146)
+   * 
+   * CRITICAL: SDK's native timeline() method does NOT return the labels field.
+   * This was discovered through debugging v0.5.3-v0.5.9 (7 iterations).
+   * 
+   * SDK METHOD BEHAVIOR:
+   * - timeline(): Returns minimal Entry objects WITHOUT labels field
+   * - find(query): Returns complete Hit objects WITH labels array
+   * 
+   * WORKAROUND (implemented here):
+   * Use find('the') with common search term instead of timeline():
+   * - 'the' is common enough to match most English text entries
+   * - Returns complete hit objects including labels: string[]
+   * - Must deduplicate results (SDK returns duplicates)
+   * - Must sort by createdAt manually (not sorted by default)
+   * 
+   * WHAT DOESN'T WORK:
+   * - find('') - empty string returns no results
+   * - find('*') - asterisk not treated as wildcard
+   * - find(' ') - space character returns nothing
+   * - find('e') - single letters return nothing
+   * - Only multi-character common words return results
+   * 
+   * LABEL STORAGE FORMAT:
+   * - Stored as: put({ label: 'milestone' }) 
+   * - Retrieved as: { labels: ['milestone'] } (array, not singular)
+   * - Extract first element: labels[0]
+   * 
+   * ALTERNATIVE APPROACHES CONSIDERED:
+   * 1. Use timeline() + separate getById() for labels - too slow
+   * 2. Use stats() to get all IDs then batch query - no API for this
+   * 3. Accept limitation and show [general] - rejected (poor UX)
+   * 
+   * FUTURE: If SDK adds labels support to timeline(), this workaround can be removed.
+   * 
+   * @param limit - Maximum number of entries to return
+   * @returns Timeline entries with labels, sorted by date descending
    */
   public async getTimeline(limit: number = 20): Promise<TimelineEntry[]> {
     this.ensureInitialized();
 
     try {
       const mv = this.memory as {
-        timeline?: (options?: { limit?: number; reverse?: boolean }) => Promise<Array<Record<string, unknown>>>;
         find: (query: string, options?: unknown) => Promise<{
-          hits: Array<Record<string, unknown>>;
+          hits: Array<{
+            frameId?: string;
+            frame_id?: string;
+            id?: string;
+            title?: string;
+            score?: number;
+            snippet?: string;
+            text?: string;
+            content?: string;
+            label?: string;
+            labels?: string[];
+            metadata?: Record<string, unknown>;
+            createdAt?: string;
+          }>;
         }>;
       };
 
-      // Try timeline method first if available
-      if (typeof mv.timeline === 'function') {
-        // reverse: true returns newest entries first (DESC order)
-        const entries = await mv.timeline({ limit, reverse: true });
-        console.log(`[MemoryManager] Timeline returned ${entries?.length || 0} entries (reverse order)`);
-        
-        if (entries && entries.length > 0) {
-          // Log first entry structure for debugging
-          console.log(`[MemoryManager] Timeline entry keys:`, Object.keys(entries[0]));
-          
-          return entries.map(entry => {
-            // Timeline entries from Memvid SDK have:
-            // frame_id, timestamp, preview, uri, child_frames
-            // Note: There is NO title field - we extract title from metadata or use preview
-            
-            const frameId = String(
-              entry.frame_id || 
-              entry.frameId || 
-              entry.id || 
-              ''
-            );
-            
-            // Preview is the main content snippet from Memvid SDK
-            const preview = String(
-              entry.preview || 
-              entry.text || 
-              entry.content || 
-              entry.snippet ||
-              ''
-            );
-            
-            // Extract title from metadata if available, otherwise use first line of preview
-            const metadataTitle = (entry.metadata as Record<string, unknown>)?.title;
-            const title = metadataTitle 
-              ? String(metadataTitle)
-              : preview.split('\n')[0].substring(0, 100) || 'Memory Entry';
-            
-            // Extract label from metadata
-            const label = String(
-              (entry.metadata as Record<string, unknown>)?.label ||
-              entry.label || 
-              'general'
-            );
-            
-            // Extract timestamp - convert from unix timestamp if needed
-            const timestamp = entry.timestamp;
-            let createdAt = '';
-            if (typeof timestamp === 'number' && timestamp > 0) {
-              // Convert unix timestamp (seconds) to ISO string
-              createdAt = new Date(timestamp * 1000).toISOString();
-            } else if (entry.createdAt) {
-              createdAt = String(entry.createdAt);
-            } else if ((entry.metadata as Record<string, unknown>)?.createdAt) {
-              createdAt = String((entry.metadata as Record<string, unknown>)?.createdAt);
-            }
-
-            return {
-              frameId,
-              title,
-              label,
-              createdAt,
-              preview: preview.substring(0, 200),
-            };
-          });
-        }
-      }
-
-      // Fallback: Use find with wildcard query to get recent entries
-      console.log('[MemoryManager] Timeline not available, using find fallback');
-      const result = await mv.find('*', { k: limit, mode: 'lex' });
+      // Using find('the') workaround for timeline (see SDK limitation docs above)
+      console.log('[MemoryManager] Getting timeline via search (timeline() omits labels)');
+      const result = await mv.find('the', { k: Math.max(limit * 3, 100), mode: 'hybrid' });
       
-      if (result.hits && result.hits.length > 0) {
-        console.log(`[MemoryManager] Find returned ${result.hits.length} hits`);
-        console.log(`[MemoryManager] Hit keys:`, Object.keys(result.hits[0]));
-        
-        return result.hits.map(hit => {
-          const frameId = String(hit.frameId || hit.frame_id || hit.id || '');
-          
-          // For search hits, snippet contains the content
-          const content = String(
-            hit.snippet || 
-            hit.text || 
-            hit.content ||
-            ''
-          );
-          
-          // Extract title from hit or use first line of content
-          const title = hit.title 
-            ? String(hit.title)
-            : content.split('\n')[0].substring(0, 100) || 'Memory Entry';
-          
-          const label = String(hit.label || 'general');
-          const createdAt = String(
-            (hit.metadata as Record<string, unknown>)?.createdAt || 
-            hit.createdAt ||
-            ''
-          );
-
-          return {
-            frameId,
-            title,
-            label,
-            createdAt,
-            preview: content.substring(0, 200),
-          };
-        });
+      if (!result.hits || result.hits.length === 0) {
+        console.log('[MemoryManager] No hits from search, timeline empty');
+        return [];
       }
 
-      return [];
+      console.log(`[MemoryManager] Search returned ${result.hits.length} hits for timeline`);
+
+      // Map hits to entries
+      const allEntries = result.hits.map(hit => {
+        const frameId = String(hit.frame_id || hit.frameId || hit.id || '');
+        const content = String(hit.snippet || hit.text || hit.content || '');
+        const title = hit.title ? String(hit.title) : content.split('\n')[0].substring(0, 100) || 'Memory Entry';
+        
+        // Extract label from labels array (SDK returns labels as array)
+        const labelsArray = (hit.labels || []) as string[];
+        const label = labelsArray.length > 0 ? labelsArray[0] : 'general';
+        
+        const createdAt = String(
+          hit.metadata?.createdAt ||
+          hit.createdAt ||
+          new Date().toISOString()
+        );
+
+        return {
+          frameId,
+          title,
+          label,
+          createdAt,
+          preview: content.substring(0, 200),
+        };
+      });
+
+      // Deduplicate by frameId (SDK sometimes returns duplicates)
+      const seenIds = new Set<string>();
+      const uniqueEntries = allEntries.filter(entry => {
+        if (seenIds.has(entry.frameId)) {
+          return false;
+        }
+        seenIds.add(entry.frameId);
+        return true;
+      });
+
+      // Sort by date and take requested limit
+      const entries = uniqueEntries
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .slice(0, limit);
+
+      console.log(`[MemoryManager] Timeline returning ${entries.length} entries (sorted by date DESC)`);
+      return entries;
     } catch (error) {
-      // Timeline might not be available, return empty array
       console.warn(`[MemoryManager] Timeline failed: ${(error as Error).message}`);
       return [];
     }

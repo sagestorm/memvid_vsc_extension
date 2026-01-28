@@ -25,7 +25,7 @@ export function registerCommands(
 
   // Command: Initialize Memory
   disposables.push(
-    vscode.commands.registerCommand('memvidAgentMemory.initialize', async () => {
+    vscode.commands.registerCommand('memvidEnhancedDev.initialize', async () => {
       const memoryPath = getMemoryFilePath(globalStoragePath);
       const embeddingConfig = getEmbeddingConfig();
       
@@ -69,7 +69,7 @@ export function registerCommands(
 
   // Command: Open Memory File
   disposables.push(
-    vscode.commands.registerCommand('memvidAgentMemory.openMemory', async () => {
+    vscode.commands.registerCommand('memvidEnhancedDev.openMemory', async () => {
       const memoryPath = getMemoryFilePath(globalStoragePath);
       
       if (!fs.existsSync(memoryPath)) {
@@ -101,7 +101,7 @@ export function registerCommands(
 
   // Command: Clear Memory
   disposables.push(
-    vscode.commands.registerCommand('memvidAgentMemory.clearMemory', async () => {
+    vscode.commands.registerCommand('memvidEnhancedDev.clearMemory', async () => {
       const memoryPath = getMemoryFilePath(globalStoragePath);
       
       if (!fs.existsSync(memoryPath)) {
@@ -136,7 +136,7 @@ export function registerCommands(
 
   // Command: Show Memory Statistics
   disposables.push(
-    vscode.commands.registerCommand('memvidAgentMemory.showStats', async () => {
+    vscode.commands.registerCommand('memvidEnhancedDev.showStats', async () => {
       const memoryPath = getMemoryFilePath(globalStoragePath);
       
       if (!fs.existsSync(memoryPath)) {
@@ -168,7 +168,7 @@ export function registerCommands(
 
   // Command: Refresh MCP Server
   disposables.push(
-    vscode.commands.registerCommand('memvidAgentMemory.refreshMcp', () => {
+    vscode.commands.registerCommand('memvidEnhancedDev.refreshMcp', () => {
       onRefreshMcp();
       vscode.window.showInformationMessage('Memvid MCP server refreshed.');
     })
@@ -176,7 +176,7 @@ export function registerCommands(
 
   // Command: Select Copilot Model
   disposables.push(
-    vscode.commands.registerCommand('memvidAgentMemory.selectCopilotModel', async () => {
+    vscode.commands.registerCommand('memvidEnhancedDev.selectCopilotModel', async () => {
       const copilotLlm = CopilotLlmService.getInstance();
       
       await vscode.window.withProgress(

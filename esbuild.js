@@ -34,10 +34,12 @@ async function main() {
     outdir: 'out',
     external: [
       'vscode',
-      '@memvid/sdk',  // Keep as external - will be bundled via node_modules
+      '@memvid/sdk',  // Keep as external - has native Rust/WASM bindings
     ],
     logLevel: 'silent',
     plugins: [esbuildProblemMatcherPlugin],
+    // Bundle other dependencies including @modelcontextprotocol/sdk
+    // to reduce package size
   });
   if (watch) {
     await ctx.watch();

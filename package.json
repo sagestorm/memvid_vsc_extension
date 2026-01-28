@@ -1,9 +1,9 @@
 {
-  "name": "memvid-agent-memory-enhanced",
-  "displayName": "Memvid Agent Memory Enhanced",
-  "description": "Enhanced Memvid with relational memory operations, knowledge graphs, and advanced memory management for GitHub Copilot agents.",
-  "version": "0.2.0",
-  "publisher": "Whoru",
+  "name": "memvid-enhanced-dev",
+  "displayName": "Memvid Enhanced (Development)",
+  "description": "[DEV BUILD] Enhanced Memvid with relational memory operations, knowledge graphs, and advanced memory management. INSTALL ALONGSIDE original memvid.",
+  "version": "0.5.9",
+  "publisher": "memvid-dev",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -34,30 +34,30 @@
   "contributes": {
     "mcpServerDefinitionProviders": [
       {
-        "id": "memvid-agent-memory-enhanced.mcp-server",
-        "label": "Memvid Agent Memory Enhanced"
+        "id": "memvid-enhanced-dev.mcp-server",
+        "label": "Memvid Enhanced (Dev)"
       }
     ],
     "configuration": [
       {
         "title": "General",
         "properties": {
-          "memvidAgentMemory.memoryFilePath": {
+          "memvidEnhancedDev.memoryFilePath": {
             "type": "string",
             "default": "",
             "description": "Custom path to the memory file (.mv2). If empty, uses workspace .memvid/agent-memory.mv2 or global storage."
           },
-          "memvidAgentMemory.autoCreateMemory": {
+          "memvidEnhancedDev.autoCreateMemory": {
             "type": "boolean",
             "default": true,
             "description": "Automatically create memory file if it doesn't exist."
           },
-          "memvidAgentMemory.enableSemanticSearch": {
+          "memvidEnhancedDev.enableSemanticSearch": {
             "type": "boolean",
             "default": true,
             "description": "Enable semantic/vector search (requires embedding provider)."
           },
-          "memvidAgentMemory.defaultSearchLimit": {
+          "memvidEnhancedDev.defaultSearchLimit": {
             "type": "number",
             "default": 10,
             "minimum": 1,
@@ -69,7 +69,7 @@
       {
         "title": "Embedding Provider",
         "properties": {
-          "memvidAgentMemory.embeddingProvider": {
+          "memvidEnhancedDev.embeddingProvider": {
             "type": "string",
             "enum": [
               "none",
@@ -97,17 +97,17 @@
       {
         "title": "OpenAI",
         "properties": {
-          "memvidAgentMemory.openai.apiKey": {
+          "memvidEnhancedDev.openai.apiKey": {
             "type": "string",
             "default": "",
             "description": "OpenAI API Key. Can also be set via OPENAI_API_KEY environment variable."
           },
-          "memvidAgentMemory.openai.baseUrl": {
+          "memvidEnhancedDev.openai.baseUrl": {
             "type": "string",
             "default": "https://api.openai.com/v1",
             "description": "OpenAI API Base URL. Change for OpenAI-compatible endpoints."
           },
-          "memvidAgentMemory.openai.model": {
+          "memvidEnhancedDev.openai.model": {
             "type": "string",
             "default": "text-embedding-3-small",
             "description": "OpenAI embedding model to use."
@@ -117,22 +117,22 @@
       {
         "title": "Azure OpenAI",
         "properties": {
-          "memvidAgentMemory.azureOpenai.endpoint": {
+          "memvidEnhancedDev.azureOpenai.endpoint": {
             "type": "string",
             "default": "",
             "description": "Azure OpenAI endpoint URL (e.g., https://your-resource.openai.azure.com)"
           },
-          "memvidAgentMemory.azureOpenai.apiKey": {
+          "memvidEnhancedDev.azureOpenai.apiKey": {
             "type": "string",
             "default": "",
             "description": "Azure OpenAI API Key. Can also be set via AZURE_OPENAI_API_KEY environment variable."
           },
-          "memvidAgentMemory.azureOpenai.deploymentName": {
+          "memvidEnhancedDev.azureOpenai.deploymentName": {
             "type": "string",
             "default": "",
             "description": "Azure OpenAI deployment name for embeddings."
           },
-          "memvidAgentMemory.azureOpenai.apiVersion": {
+          "memvidEnhancedDev.azureOpenai.apiVersion": {
             "type": "string",
             "default": "2024-02-01",
             "description": "Azure OpenAI API version."
@@ -142,12 +142,12 @@
       {
         "title": "Ollama Embedding",
         "properties": {
-          "memvidAgentMemory.ollama.baseUrl": {
+          "memvidEnhancedDev.ollama.baseUrl": {
             "type": "string",
             "default": "http://localhost:11434",
             "description": "Ollama server URL."
           },
-          "memvidAgentMemory.ollama.model": {
+          "memvidEnhancedDev.ollama.model": {
             "type": "string",
             "default": "nomic-embed-text",
             "enum": [
@@ -163,7 +163,7 @@
       {
         "title": "LLM Provider (Answer Generation)",
         "properties": {
-          "memvidAgentMemory.llmProvider": {
+          "memvidEnhancedDev.llmProvider": {
             "type": "string",
             "enum": [
               "none",
@@ -187,27 +187,27 @@
       {
         "title": "LLM - GitHub Copilot",
         "properties": {
-          "memvidAgentMemory.llmCopilot.modelFamily": {
+          "memvidEnhancedDev.llmCopilot.modelFamily": {
             "type": "string",
             "default": "gpt-4o",
-            "markdownDescription": "Preferred Copilot model family. Use [Select Copilot Model](command:memvidAgentMemory.selectCopilotModel) to see available models."
+            "markdownDescription": "Preferred Copilot model family. Use [Select Copilot Model](command:memvidEnhancedDev.selectCopilotModel) to see available models."
           }
         }
       },
       {
         "title": "LLM - OpenAI",
         "properties": {
-          "memvidAgentMemory.llmOpenai.apiKey": {
+          "memvidEnhancedDev.llmOpenai.apiKey": {
             "type": "string",
             "default": "",
             "description": "OpenAI API Key for LLM. Leave empty to use the embedding API key."
           },
-          "memvidAgentMemory.llmOpenai.baseUrl": {
+          "memvidEnhancedDev.llmOpenai.baseUrl": {
             "type": "string",
             "default": "https://api.openai.com/v1",
             "description": "OpenAI API Base URL for LLM. Change for OpenAI-compatible endpoints."
           },
-          "memvidAgentMemory.llmOpenai.model": {
+          "memvidEnhancedDev.llmOpenai.model": {
             "type": "string",
             "default": "gpt-4o-mini",
             "enum": [
@@ -218,14 +218,14 @@
             ],
             "description": "OpenAI chat model to use for answer generation."
           },
-          "memvidAgentMemory.llmOpenai.maxTokens": {
+          "memvidEnhancedDev.llmOpenai.maxTokens": {
             "type": "number",
             "default": 1024,
             "minimum": 100,
             "maximum": 16384,
             "description": "Maximum tokens for LLM response."
           },
-          "memvidAgentMemory.llmOpenai.temperature": {
+          "memvidEnhancedDev.llmOpenai.temperature": {
             "type": "number",
             "default": 0.7,
             "minimum": 0,
@@ -237,34 +237,34 @@
       {
         "title": "LLM - Azure OpenAI",
         "properties": {
-          "memvidAgentMemory.llmAzureOpenai.endpoint": {
+          "memvidEnhancedDev.llmAzureOpenai.endpoint": {
             "type": "string",
             "default": "",
             "description": "Azure OpenAI endpoint URL for LLM. Leave empty to use the embedding endpoint."
           },
-          "memvidAgentMemory.llmAzureOpenai.apiKey": {
+          "memvidEnhancedDev.llmAzureOpenai.apiKey": {
             "type": "string",
             "default": "",
             "description": "Azure OpenAI API Key for LLM. Leave empty to use the embedding API key."
           },
-          "memvidAgentMemory.llmAzureOpenai.deploymentName": {
+          "memvidEnhancedDev.llmAzureOpenai.deploymentName": {
             "type": "string",
             "default": "",
             "description": "Azure OpenAI deployment name for chat model (e.g., gpt-4o)."
           },
-          "memvidAgentMemory.llmAzureOpenai.apiVersion": {
+          "memvidEnhancedDev.llmAzureOpenai.apiVersion": {
             "type": "string",
             "default": "2024-02-01",
             "description": "Azure OpenAI API version for LLM."
           },
-          "memvidAgentMemory.llmAzureOpenai.maxTokens": {
+          "memvidEnhancedDev.llmAzureOpenai.maxTokens": {
             "type": "number",
             "default": 1024,
             "minimum": 100,
             "maximum": 16384,
             "description": "Maximum tokens for LLM response."
           },
-          "memvidAgentMemory.llmAzureOpenai.temperature": {
+          "memvidEnhancedDev.llmAzureOpenai.temperature": {
             "type": "number",
             "default": 0.7,
             "minimum": 0,
@@ -276,12 +276,12 @@
       {
         "title": "LLM - Ollama",
         "properties": {
-          "memvidAgentMemory.llmOllama.baseUrl": {
+          "memvidEnhancedDev.llmOllama.baseUrl": {
             "type": "string",
             "default": "http://localhost:11434",
             "description": "Ollama server URL for LLM. Leave empty to use the embedding server URL."
           },
-          "memvidAgentMemory.llmOllama.model": {
+          "memvidEnhancedDev.llmOllama.model": {
             "type": "string",
             "default": "llama3.2",
             "enum": [
@@ -295,14 +295,14 @@
             ],
             "description": "Ollama chat model to use for answer generation."
           },
-          "memvidAgentMemory.llmOllama.maxTokens": {
+          "memvidEnhancedDev.llmOllama.maxTokens": {
             "type": "number",
             "default": 1024,
             "minimum": 100,
             "maximum": 16384,
             "description": "Maximum tokens for LLM response."
           },
-          "memvidAgentMemory.llmOllama.temperature": {
+          "memvidEnhancedDev.llmOllama.temperature": {
             "type": "number",
             "default": 0.7,
             "minimum": 0,
@@ -314,28 +314,28 @@
     ],
     "commands": [
       {
-        "command": "memvidAgentMemory.initialize",
-        "title": "Memvid Enhanced: Initialize Memory"
+        "command": "memvidEnhancedDev.initialize",
+        "title": "Memvid Enhanced (Dev): Initialize Memory"
       },
       {
-        "command": "memvidAgentMemory.openMemory",
-        "title": "Memvid Enhanced: Open Agent Memory File"
+        "command": "memvidEnhancedDev.openMemory",
+        "title": "Memvid Enhanced (Dev): Open Agent Memory File"
       },
       {
-        "command": "memvidAgentMemory.clearMemory",
-        "title": "Memvid Enhanced: Clear Agent Memory"
+        "command": "memvidEnhancedDev.clearMemory",
+        "title": "Memvid Enhanced (Dev): Clear Agent Memory"
       },
       {
-        "command": "memvidAgentMemory.showStats",
-        "title": "Memvid Enhanced: Show Memory Statistics"
+        "command": "memvidEnhancedDev.showStats",
+        "title": "Memvid Enhanced (Dev): Show Memory Statistics"
       },
       {
-        "command": "memvidAgentMemory.refreshMcp",
-        "title": "Memvid Enhanced: Refresh MCP Server"
+        "command": "memvidEnhancedDev.refreshMcp",
+        "title": "Memvid Enhanced (Dev): Refresh MCP Server"
       },
       {
-        "command": "memvidAgentMemory.selectCopilotModel",
-        "title": "Memvid Enhanced: Select Copilot Model"
+        "command": "memvidEnhancedDev.selectCopilotModel",
+        "title": "Memvid Enhanced (Dev): Select Copilot Model"
       }
     ]
   },
@@ -354,8 +354,7 @@
     "publish": "vsce publish"
   },
   "bundledDependencies": [
-    "@memvid/sdk",
-    "@modelcontextprotocol/sdk"
+    "@memvid/sdk"
   ],
   "devDependencies": {
     "@types/node": "^20.11.0",
@@ -370,11 +369,10 @@
     "typescript": "^5.3.0"
   },
   "dependencies": {
-    "@memvid/sdk": "^2.0.146",
-    "@modelcontextprotocol/sdk": "^1.25.2"
+    "@memvid/sdk": "2.0.146",
+    "@modelcontextprotocol/sdk": "1.25.2"
   },
   "bundleDependencies": [
-    "@memvid/sdk",
-    "@modelcontextprotocol/sdk"
+    "@memvid/sdk"
   ]
 }

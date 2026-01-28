@@ -55,9 +55,9 @@ function copyInstructionFileToWorkspace(extensionPath: string): void {
   }
 
   const workspaceRoot = workspaceFolders[0].uri.fsPath;
-  const sourceFile = path.join(extensionPath, 'resources', 'instructions', 'memvidagentmemory.instructions.md');
+  const sourceFile = path.join(extensionPath, 'resources', 'instructions', 'memvidEnhancedDev.instructions.md');
   const targetDir = path.join(workspaceRoot, '.github', 'instructions');
-  const targetFile = path.join(targetDir, 'memvidagentmemory.instructions.md');
+  const targetFile = path.join(targetDir, 'memvidEnhancedDev.instructions.md');
 
   // Check if source file exists
   if (!fs.existsSync(sourceFile)) {
@@ -162,6 +162,20 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   
   log('Memvid Agent Memory extension is activating...');
 
+  // Check for version upgrade and handle migration
+  const currentVersion = context.extension.packageJSON.version;
+  const previousVersion = context.globalState.get<string>('extensionVersion');
+  
+  if (previousVersion && previousVersion !== currentVersion) {
+    log(`Version upgrade detected: ${previousVersion} → ${currentVersion}`);
+    await handleVersionMigration(context, previousVersion, currentVersion);
+  } else if (!previousVersion) {
+    log(`First-time activation: v${currentVersion}`);
+  }
+  
+  // Store current version for next activation
+  await context.globalState.update('extensionVersion', currentVersion);
+
   // Get storage paths
   const globalStoragePath = context.globalStorageUri.fsPath;
   const extensionPath = context.extensionPath;
@@ -205,7 +219,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   // Register MCP server definition provider
   try {
     const mcpDisposable = vscode.lm.registerMcpServerDefinitionProvider(
-      'memvid-agent-memory.mcp-server',
+      'memvid-enhanced-dev.mcp-server',
       mcpProvider
     );
     context.subscriptions.push(mcpDisposable);
@@ -273,7 +287,7 @@ async function showWelcomeMessage(context: vscode.ExtensionContext): Promise<voi
   if (choice === 'Learn More') {
     vscode.env.openExternal(vscode.Uri.parse('https://github.com/RickyKleinhempel/memvid_vsc_extension'));
   } else if (choice === 'Show Stats') {
-    vscode.commands.executeCommand('memvidAgentMemory.showStats');
+    vscode.commands.executeCommand('memvidEnhancedDev.showStats');
   }
 
   // Mark as shown
@@ -284,6 +298,40 @@ async function showWelcomeMessage(context: vscode.ExtensionContext): Promise<voi
  * Deactivate the extension
  * Called by VS Code when the extension is deactivated
  */
+/**
+ * Handle version migration when extension updates
+ */
+async function handleVersionMigration(
+  context: vscode.ExtensionContext,
+  from: string,
+  to: string
+): Promise<void> {
+  log(`Executing migration from ${from} to ${to}`);
+  
+  try {
+    // Backup memory file before migration
+    const memoryPath = getMemoryFilePath(context.globalStorageUri.fsPath);
+    const fs = await import('fs');
+    const path = await import('path');
+    
+    if (fs.existsSync(memoryPath)) {
+      const backupPath = memoryPath.replace('.mv2', `.mv2.backup-v${from}`);
+      fs.copyFileSync(memoryPath, backupPath);
+      log(`Memory backed up to: ${backupPath}`);
+    }
+    
+    // Version-specific migrations can go here
+    // Example: if (from === '0.5.0' && to === '0.5.1') { ... }
+    
+    log('Migration completed successfully');
+  } catch (error) {
+    log(`Migration failed: ${(error as Error).message}`);
+    vscode.window.showWarningMessage(
+      `Memvid migration from ${from} to ${to} encountered issues. Memory backed up.`
+    );
+  }
+}
+
 export function deactivate(): void {
   log('Memvid Agent Memory extension is deactivating...');
   
