@@ -671,38 +671,25 @@ export class MemvidMcpServer {
   /**
    * Handle memvid_link tool call
    * Creates an explicit relationship between two memories
+   * 
+   * NOTE: Validation is non-blocking to support linking newly-stored frames
+   * that may not be immediately retrievable due to SDK indexing delays.
    */
   private async handleLink(args: LinkToolInput): Promise<McpToolResponse> {
     try {
-      // Validate that both memories exist - use getById to avoid matching link metadata
+      // Try to get memory titles for better link naming, but don't fail if not found
+      // (Newly stored frames may not be immediately retrievable)
       const sourceMemory = await this.memoryManager.getById(args.sourceId);
       const targetMemory = await this.memoryManager.getById(args.targetId);
       
-      if (!sourceMemory) {
-        return {
-          content: [{
-            type: 'text',
-            text: `Error: Source memory with ID ${args.sourceId} not found.`,
-          }],
-          isError: true,
-        };
-      }
-      
-      if (!targetMemory) {
-        return {
-          content: [{
-            type: 'text',
-            text: `Error: Target memory with ID ${args.targetId} not found.`,
-          }],
-          isError: true,
-        };
-      }
-
-      // Create link as special memory entry
-      // Embed IDs in title since metadata isn't returned by search
-      const linkTitle = `Link [${args.sourceId}→${args.targetId}]: ${sourceMemory.title} ${args.relationship} ${targetMemory.title}`;
+      // Build link title with available information
+      const sourceTitle = sourceMemory?.title || `Memory ${args.sourceId}`;
+      const targetTitle = targetMemory?.title || `Memory ${args.targetId}`;
+      const linkTitle = `Link [${args.sourceId}→${args.targetId}]: ${sourceTitle} ${args.relationship} ${targetTitle}`;
       const linkContent = args.note || `${args.relationship} relationship`;
       
+      // Create link as special memory entry
+      // Embed IDs in title since metadata isn't always returned by search
       const stored = await this.memoryManager.store({
         title: linkTitle,
         content: linkContent,

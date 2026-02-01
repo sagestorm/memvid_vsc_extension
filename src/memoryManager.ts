@@ -518,11 +518,18 @@ export class MemoryManager {
   /**
    * Get a memory entry by its frameId using the SDK's native getFrameInfo method
    * 
+   * HANDLES SDK ASYNC BEHAVIOR: Newly stored frames may not be immediately available
+   * for retrieval. This method implements retry logic with exponential backoff.
+   * 
    * @param frameId - The frameId to look up
+   * @param retryCount - Internal parameter for retry attempts (default: 0)
    * @returns The memory entry if found, null otherwise
    */
-  public async getById(frameId: number | string): Promise<SearchHit | null> {
+  public async getById(frameId: number | string, retryCount: number = 0): Promise<SearchHit | null> {
     this.ensureInitialized();
+
+    const maxRetries = 3;
+    const baseDelayMs = 50; // Start with 50ms delay
 
     try {
       const numericId = typeof frameId === 'string' ? parseInt(frameId, 10) : frameId;
@@ -562,13 +569,20 @@ export class MemoryManager {
             metadata: (frameInfo.metadata as Record<string, unknown>) || {},
           };
         } catch (infoError) {
-          console.warn(`[MemoryManager] getFrameInfo(${numericId}) failed:`, infoError);
-          return null;
+          // Frame not found - might be newly stored and not yet available
+          if (retryCount < maxRetries) {
+            const delayMs = baseDelayMs * Math.pow(2, retryCount); // Exponential backoff
+            console.log(`[MemoryManager] Frame ${numericId} not found, retrying in ${delayMs}ms (attempt ${retryCount + 1}/${maxRetries})`);
+            await new Promise(resolve => setTimeout(resolve, delayMs));
+            return this.getById(frameId, retryCount + 1);
+          }
+          console.warn(`[MemoryManager] getFrameInfo(${numericId}) failed after ${maxRetries} retries:`, infoError);
+          // Fall through to timeline fallback
         }
       }
 
-      // Fallback: Search in recent timeline if getFrameInfo not available
-      console.log(`[MemoryManager] getFrameInfo not available, using timeline fallback`);
+      // Fallback: Search in recent timeline if getFrameInfo not available or failed
+      console.log(`[MemoryManager] Using timeline fallback for frame ${numericId}`);
       const timeline = await this.getTimeline(1000);
       const entry = timeline.find(e => String(e.frameId) === String(numericId));
       
@@ -583,7 +597,15 @@ export class MemoryManager {
         };
       }
 
-      console.warn(`[MemoryManager] getById(${frameId}): Not found`);
+      // If still not found and we haven't exhausted retries, try once more
+      if (retryCount < maxRetries) {
+        const delayMs = baseDelayMs * Math.pow(2, retryCount);
+        console.log(`[MemoryManager] Timeline fallback failed, retrying in ${delayMs}ms (attempt ${retryCount + 1}/${maxRetries})`);
+        await new Promise(resolve => setTimeout(resolve, delayMs));
+        return this.getById(frameId, retryCount + 1);
+      }
+
+      console.warn(`[MemoryManager] getById(${frameId}): Not found after all attempts`);
       return null;
     } catch (error) {
       console.warn(`[MemoryManager] getById failed: ${(error as Error).message}`);
